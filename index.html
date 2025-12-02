@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To-Do List Fullstack</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            background-color: #fff;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 600px;
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+        }
+        #add-task-form {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        #add-task-form input[type="text"] {
+            flex-grow: 1;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        #add-task-form button {
+            padding: 10px 15px;
+            background-color: #5cb85c;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        #add-task-form button:hover {
+            background-color: #4cae4c;
+        }
+        .task-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            background-color: #f9f9f9;
+            margin-bottom: 8px;
+            border-radius: 4px;
+        }
+        .task-item.completed {
+            background-color: #d4edda;
+            text-decoration: line-through;
+            color: #6c757d;
+        }
+        .task-content {
+            flex-grow: 1;
+        }
+        .task-actions button {
+            margin-left: 5px;
+            padding: 5px 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .task-actions .complete-btn {
+            background-color: #007bff;
+            color: white;
+        }
+        .task-actions .delete-btn {
+            background-color: #dc3545;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Lista de Tareas (Fullstack)</h2>
+        
+        <form id="add-task-form">
+            <input type="text" id="task-name" placeholder="Nombre de la tarea" required>
+            <input type="text" id="task-description" placeholder="Descripción (opcional)">
+            <button type="submit">Agregar Tarea</button>
+        </form>
+
+        <div id="tasks-list">
+            <p>Cargando tareas...</p>
+        </div>
+    </div>
+
+    <script>
+        
+
+        const API_URL = 'http://localhost:3000/api/tareas'; // La URL de tu API de Express.js
+        const tasksList = document.getElementById('tasks-list');
+        const addTaskForm = document.getElementById('add-task-form');
+
+        
+        async function fetchTasks() {
+            try {
+                tasksList.innerHTML = '<p>Cargando tareas...</p>';
+                const response = await fetch(API_URL);
+                const tasks = await response.json();
+                
+                renderTasks(tasks);
+            } catch (error) {
+                console.error('Error al obtener las tareas:', error);
+                tasksList.innerHTML = '<p style="color: red;">Error al conectar con el servidor (Backend). Asegúrate de que node server.js esté ejecutándose.</p>';
+            }
+        }
+
+        function renderTasks(tasks) {
+            tasksList.innerHTML = '';
+            if (tasks.length === 0) {
+                tasksList.innerHTML = '<p>No hay tareas. ¡Añade una!</p>';
+                return;
+            }
+
+            tasks.forEach(task => {
+                const taskItem = document.createElement('div');
+                taskItem.className = `task-item ${task.estado ? 'completed' : ''}`;
+                taskItem.dataset.id = task.id;
+
+                taskItem.innerHTML = `
+                    <div class="task-content">
+                        <strong>${task.nombre}</strong>
+                        ${task.descripcion ? `<p style="font-size: 0.9em; color: #666; margin: 0;">${task.descripcion}</p>` : ''}
+                    </div>
+                    <div class="task-actions">
+                        <button class="complete-btn" onclick="toggleComplete(${task.id}, ${task.estado})">
+                            ${task.estado ? 'Pendiente' : 'Completar'}
+                        </button>
+                        <button class="delete-btn" onclick="deleteTask(${task.id})">
+                            Eliminar
+                        </button>
+                    </div>
+                `;
+                tasksList.appendChild(taskItem);
+            });
+        }
+
+        
+        addTaskForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const nombre = document.getElementById('task-name').value.trim();
+            const descripcion = document.getElementById('task-description').value.trim();
+
+            if (!nombre) return;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ nombre, descripcion })
+                });
+
+                if (response.ok) {
+                    document.getElementById('task-name').value = '';
+                    document.getElementById('task-description').value = '';
+                    fetchTasks(); 
+                } else {
+                    alert('Error al agregar la tarea.');
+                }
+
+            } catch (error) {
+                console.error('Error al enviar la tarea:', error);
+            }
+        });
+
+
+        
+        async function toggleComplete(id, currentStatus) {
+            
+            const newStatus = currentStatus === 0 ? 1 : 0; 
+            
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ estado: newStatus })
+                });
+
+                if (response.ok) {
+                    fetchTasks();
+                } else {
+                    alert('Error al actualizar la tarea.');
+                }
+
+            } catch (error) {
+                console.error('Error al actualizar:', error);
+            }
+        }
+
+
+        
+        async function deleteTask(id) {
+            if (!confirm('¿Estás seguro de que quieres eliminar esta tarea?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    fetchTasks(); 
+                } else {
+                    alert('Error al eliminar la tarea.');
+                }
+
+            } catch (error) {
+                console.error('Error al eliminar:', error);
+            }
+        }
+
+
+        
+        document.addEventListener('DOMContentLoaded', fetchTasks); 
+    </script>
+</body>
+</html>
